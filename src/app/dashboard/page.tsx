@@ -62,6 +62,8 @@ export default async function DashboardPage() {
     let totalWorkedMinutes = 0;
     let realCost = 0;
     let aPayerCeMois = 0;
+    let totalResteAPayer = 0;
+    let totalDejaPaye = 0;
     for (const entry of entries ?? []) {
       if (!entry.heure_arrivee || !entry.heure_depart) continue;
       const diff =
@@ -73,9 +75,15 @@ export default async function DashboardPage() {
       const taux =
         entry.shift?.taux_horaire ?? tauxHoraireByExtraId.get(entry.extra_id);
       if (taux == null) continue;
-      realCost += (minutes / 60) * taux;
-      if (!entry.paye && entry.shift?.date.slice(0, 7) === currentMonth) {
-        aPayerCeMois += (minutes / 60) * taux;
+      const montant = (minutes / 60) * taux;
+      realCost += montant;
+      if (entry.paye) {
+        totalDejaPaye += montant;
+      } else {
+        totalResteAPayer += montant;
+        if (entry.shift?.date.slice(0, 7) === currentMonth) {
+          aPayerCeMois += montant;
+        }
       }
     }
 
@@ -119,6 +127,18 @@ export default async function DashboardPage() {
             value={`${aPayerCeMois.toFixed(2)} €`}
             href="/dashboard/team"
             hint="Heures effectuées ce mois-ci, non encore marquées payées"
+          />
+          <KpiCard
+            label="Reste à payer (total)"
+            value={`${totalResteAPayer.toFixed(2)} €`}
+            href="/dashboard/team"
+            hint="Toutes heures effectuées non encore marquées payées, tous mois confondus"
+          />
+          <KpiCard
+            label="Déjà payé (total)"
+            value={`${totalDejaPaye.toFixed(2)} €`}
+            href="/dashboard/team"
+            hint="Tout ce qui a déjà été marqué payé, tous mois confondus"
           />
           <KpiCard
             label="Coûts réels"
