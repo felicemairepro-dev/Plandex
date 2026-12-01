@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import {
@@ -54,9 +56,61 @@ export function RecapView({
     year: "numeric",
   });
 
+  function handleDownloadPdf() {
+    const doc = new jsPDF();
+    const name = extra.full_name || extra.email || "Équipier";
+
+    doc.setFontSize(16);
+    doc.text(`Récapitulatif — ${name}`, 14, 18);
+    doc.setFontSize(11);
+    doc.text(monthLabel, 14, 26);
+    doc.setFontSize(9);
+    doc.setTextColor(120);
+    doc.text(
+      "Document indicatif pour la facturation — ce n'est pas une facture officielle Plandex.",
+      14,
+      32
+    );
+    doc.setTextColor(0);
+
+    autoTable(doc, {
+      startY: 38,
+      head: [["Date", "Poste", "Prévu", "Réel", "Durée"]],
+      body: monthEntries.map((entry) => [
+        entry.shift
+          ? new Date(`${entry.shift.date}T00:00:00`).toLocaleDateString(
+              "fr-FR",
+              { day: "numeric", month: "short", year: "numeric" }
+            )
+          : "",
+        entry.shift?.poste ?? "",
+        entry.shift
+          ? `${entry.shift.heure_debut.slice(0, 5)}–${entry.shift.heure_fin.slice(0, 5)}`
+          : "",
+        `${formatLocalTime(entry.heure_arrivee)}–${formatLocalTime(entry.heure_depart)}`,
+        getDurationLabel(entry),
+      ]),
+    });
+
+    const finalY =
+      (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable
+        .finalY + 10;
+    doc.setFontSize(11);
+    doc.text(`Total d'heures : ${formatHoursLabel(totalMinutes)}`, 14, finalY);
+    doc.text(
+      `Montant estimé : ${montantEstime.toFixed(2)} €`,
+      14,
+      finalY + 7
+    );
+
+    doc.save(
+      `recap_${(extra.full_name || "equipier").replace(/\s+/g, "_")}_${toISODate(monthStart)}.pdf`
+    );
+  }
+
   return (
-    <Card className="printable">
-      <div className="flex items-center justify-between gap-3 print:hidden">
+    <Card>
+      <div className="flex items-center justify-between gap-3">
         <Button
           variant="secondary"
           onClick={() => setReferenceDate((d) => addMonths(d, -1))}
@@ -152,13 +206,18 @@ export function RecapView({
         </div>
       </div>
 
-      <div className="mt-6 flex justify-end gap-3 print:hidden">
+      <div className="mt-6 flex justify-end gap-3">
         {onClose && (
           <Button variant="secondary" onClick={onClose}>
             Fermer
           </Button>
         )}
-        <Button onClick={() => window.print()}>Télécharger en PDF</Button>
+        <Button
+          onClick={handleDownloadPdf}
+          disabled={monthEntries.length === 0}
+        >
+          Télécharger en PDF
+        </Button>
       </div>
     </Card>
   );
